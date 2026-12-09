@@ -713,7 +713,8 @@ const errMsg=e=>ERR[e?.code]||ERR[e?.message]||('Hiba: '+(e?.message||e));
 async function initAPI(){
   if(window.YZ_MOCK_API)return NET.api=window.YZ_MOCK_API;
   const {createClient}=await withTimeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'),12000);
-  const sb=createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
+  let base=String(CFG.supabaseUrl).trim().replace(/^['"]|['"]$/g,'');try{const u=new URL(base);const m=u.hostname==='supabase.com'&&u.pathname.match(/project\/([a-z0-9]+)/);base=m?`https://${m[1]}.supabase.co`:u.origin}catch(e){}
+  const sb=createClient(base,String(CFG.supabaseAnonKey).trim(),{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
   const fail=e=>{const m=(e&&(e.message||e.error_description))||String(e),c=(m.match(/\b[A-Z][A-Z_]{3,}\b/)||[])[0];const x=new Error(m);x.code=c||(/fetch|network/i.test(m)?'NETWORK':undefined);return x};
   const rpc=async(fn,args)=>{const {data,error}=await sb.rpc(fn,args||{});if(error)throw fail(error);return data};
   const pinEmail=n=>{const s=n.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')||[...n].map(c=>c.codePointAt(0).toString(16)).join('');return `${s}@yatzii.example.com`};
