@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yatzii – VAPID kulcsok</title>
+<style>
+body{margin:0;background:#070707;color:#f2f1ec;font:16px/1.55 system-ui,-apple-system,sans-serif;padding:28px 20px;max-width:680px;margin:auto}
+h1{font-size:26px;margin:0 0 8px}p{color:rgba(242,241,236,.65)}
+button{font:700 16px system-ui;background:#f2f1ec;color:#070707;border:0;border-radius:14px;min-height:50px;padding:0 20px;cursor:pointer}
+.k{margin:18px 0}.k b{display:block;margin-bottom:6px}
+textarea{width:100%;box-sizing:border-box;background:#111;color:#f2f1ec;border:1px solid #2a2a2a;border-radius:12px;padding:12px;font:14px ui-monospace,monospace;height:76px;resize:none}
+.copy{min-height:40px;font-size:14px;margin-top:6px}
+.warn{color:#ffb4a9}
+</style>
+</head>
+<body>
+<h1>VAPID kulcspár generálása</h1>
+<p>Ez az oldal a saját böngésződben készít egy kulcspárt az értesítésekhez. Semmit nem küld el sehova. Csak egyszer kell megcsinálni.</p>
+<button id="gen">Kulcsok generálása</button>
+<div id="out" hidden>
+  <div class="k"><b>PUBLIC kulcs → config.js (vapidPublicKey) és Supabase secret: VAPID_PUBLIC_KEY</b><textarea id="pub" readonly></textarea><button class="copy" data-t="pub">Másolás</button></div>
+  <div class="k"><b>PRIVATE kulcs → csak Supabase secret: VAPID_PRIVATE_KEY</b><textarea id="priv" readonly></textarea><button class="copy" data-t="priv">Másolás</button></div>
+  <p class="warn">A PRIVATE kulcsot ne tedd GitHubra és ne írd a config.js-be.</p>
+</div>
+<script>
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+document.getElementById('gen').onclick=async()=>{
+  const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const raw=await crypto.subtle.exportKey('raw',k.publicKey),jwk=await crypto.subtle.exportKey('jwk',k.privateKey);
+  document.getElementById('pub').value=b64u(raw);document.getElementById('priv').value=jwk.d;document.getElementById('out').hidden=false;
+};
+document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{const t=document.getElementById(b.dataset.t);t.select();try{await navigator.clipboard.writeText(t.value);b.textContent='Kimásolva ✓'}catch(e){document.execCommand('copy');b.textContent='Kimásolva ✓'}});
+</script>
+</body>
+</html>
