@@ -1,6 +1,6 @@
 // Yatzii service worker: offline gyorsítótár + "te jössz" értesítések.
 // Ha új verziót töltesz fel, írd át a VERSION-t, hogy a telefonok frissüljenek.
-const VERSION = 'yatzii-v2';
+const VERSION = 'yatzii-v5';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/badge-96.png'];
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];

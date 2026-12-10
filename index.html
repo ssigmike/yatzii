@@ -101,7 +101,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   <div class="bar"><button class="icon" data-go="home" aria-label="Vissza">←</button><h2 id="sTitle" class="wide">Új játék</h2></div>
   <div class="body">
     <div class="small">Játékosok száma</div>
-    <div class="seg" id="seg"><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
+    <div class="seg" id="seg" style="grid-template-columns:repeat(4,1fr)"><button data-n="1" aria-label="1 játékos, gyakorlás">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
     <div class="small" style="margin-bottom:8px">Ki játszik? Koppints az avatárra a cseréhez.</div>
     <div id="plist"></div>
   </div>
@@ -132,7 +132,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .center{text-align:center}
 .seg.two{grid-template-columns:1fr 1fr}
 .btn.danger{color:#ff8a80;box-shadow:inset 0 0 0 1px rgba(255,138,128,.35)}
-thead th.off .e,thead th.off .n{opacity:.4}
+#sheet thead th.off .e,#sheet thead th.off .n{opacity:.4}
 #toast{position:fixed;left:50%;top:calc(var(--st) + 12px);z-index:80;transform:translate(-50%,calc(-100% - 40px));visibility:hidden;transition:transform .35s var(--ease),visibility 0s .35s;background:var(--ink);color:#070707;font-weight:600;font-size:15px;padding:12px 18px;border-radius:14px;width:max-content;max-width:min(92vw,420px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:none}
 #toast.on{transform:translate(-50%,0);visibility:visible;transition:transform .35s var(--ease)}
 </style>
@@ -186,29 +186,167 @@ thead th.off .e,thead th.off .n{opacity:.4}
   <div class="foot"><button class="btn" id="bLbStart" hidden>Indítás</button><p class="small center" id="lbWait" style="margin:8px 0">Várjuk, hogy a házigazda elindítsa a játékot…</p></div>
 </section>
 
+
+<!-- ============ LEADERBOARD / PLAYER / RULES ============ -->
+<style>
+.views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:var(--card);border-radius:14px;margin:4px 0 12px}
+.views button{min-height:40px;border-radius:10px;font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.views button[aria-pressed=true]{background:var(--ink);color:#070707}
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;margin-bottom:14px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.pill{position:relative;flex:none}
+.pill select{appearance:none;-webkit-appearance:none;height:38px;border-radius:999px;border:0;background:var(--card2);color:var(--ink);font:600 14px Archivo,sans-serif;padding:0 30px 0 14px;box-shadow:inset 0 0 0 1px var(--line)}
+.pill::after{content:"";position:absolute;right:13px;top:16px;width:6px;height:6px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:rotate(45deg);pointer-events:none}
+.boards{display:flex;gap:6px;overflow-x:auto;margin:0 -20px 14px;padding:0 20px;scroll-snap-type:x proximity;scrollbar-width:none}
+.boards::-webkit-scrollbar{display:none}
+.boards button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;color:var(--mute);box-shadow:inset 0 0 0 1px var(--line);scroll-snap-align:start}
+.boards button[aria-pressed=true]{background:var(--ink);color:#070707;box-shadow:none}
+.bdesc{font-size:14px;color:var(--mute);margin:-4px 0 10px}
+.rk{list-style:none;margin:0;padding:0}
+.rk li{display:flex;align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:10px}
+.rk li:active{background:var(--card)}
+.rk .pos{width:26px;text-align:center;font-weight:800;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+.rk .e{font-size:26px;width:34px;text-align:center;flex:none}
+.rk .rw{flex:1;display:flex;flex-direction:column;line-height:1.25}
+.rk .rw b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .rw span{font-size:13px;color:var(--mute)}
+.rk .val{font-size:22px;font-weight:800;font-stretch:118%;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk li.me{background:rgba(242,241,236,.06)}
+.rk li.p1 .pos{color:#070707;background:var(--ink);border-radius:8px;height:26px;line-height:26px}
+.rk li.p1 .val{font-size:26px}
+.rk li.dim{opacity:.45}
+.rk .sep{cursor:default;font-size:13px;color:var(--mute);justify-content:center;border:0;padding-top:16px}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:8px;margin:6px 0 16px}
+.pod{background:var(--card);border-radius:18px 18px 8px 8px;text-align:center;padding:12px 6px 10px;cursor:pointer}
+.pod .e{font-size:34px;line-height:1.1;display:block}.pod b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}
+.pod .v{display:block;font-size:22px;font-weight:800;font-stretch:118%;font-variant-numeric:tabular-nums}
+.pod .pl{display:block;font-size:12px;color:var(--mute)}
+.pod.n1{background:var(--ink);color:#070707;padding-top:20px}.pod.n1 .pl{color:rgba(7,7,7,.6)}.pod.n1 .e{font-size:42px}
+.pod.n2{min-height:0}.pod.n3{opacity:.9}
+.rec{display:grid;gap:8px}
+.rc{background:var(--card);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:14px;cursor:pointer}
+.rc .v{font-size:30px;font-weight:800;font-stretch:120%;min-width:72px;font-variant-numeric:tabular-nums;line-height:1}
+.rc .v small{display:block;font-size:12px;font-weight:500;color:var(--mute);font-stretch:100%;margin-top:4px}
+.rc .d{flex:1;line-height:1.3}.rc .d b{display:block;font-size:15px}.rc .d span{font-size:13px;color:var(--mute)}
+.h2h{list-style:none;margin:0;padding:0}
+.h2h li{padding:12px 4px;border-bottom:1px solid var(--line)}
+.h2h .row{display:flex;align-items:center;gap:8px;font-weight:700}
+.h2h .row .nm{flex:1;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px}
+.h2h .row .nm.r{justify-content:flex-end}
+.h2h .sc{font-size:20px;font-stretch:118%;font-variant-numeric:tabular-nums;min-width:74px;text-align:center}
+.h2h .hb{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:8px;background:#1d1d1d}
+.h2h .hb i{display:block;height:100%}.h2h .hb .a{background:var(--ink)}.h2h .hb .dd{background:#555}
+.h2h .meta{font-size:12px;color:var(--mute);text-align:center;margin-top:5px}
+.lbnote{font-size:13px;color:var(--faint);margin-top:18px;text-align:center}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 16px}
+.kpi{background:var(--card);border-radius:14px;padding:12px}
+.kpi b{display:block;font-size:22px;font-stretch:118%;font-variant-numeric:tabular-nums;line-height:1.15}
+.kpi span{font-size:12px;color:var(--mute)}
+.chart{background:var(--card);border-radius:16px;padding:14px 14px 10px;margin-bottom:14px}
+.chart h4,.sect{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--mute)}
+.chart svg{display:block;width:100%;height:130px}
+.chart .lg{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:6px}
+.hist .hr{display:flex;align-items:center;gap:10px;font-size:13px;margin:6px 0}
+.hist .hr span:first-child{width:64px;color:var(--mute);flex:none;font-variant-numeric:tabular-nums}
+.hist .hr .b{flex:1;height:14px;background:#1c1c1c;border-radius:4px;overflow:hidden}.hist .hr .b i{display:block;height:100%;background:var(--ink);border-radius:4px}
+.hist .hr span:last-child{width:28px;text-align:right;font-variant-numeric:tabular-nums}
+.ctab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.ctab td{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;text-align:left;height:auto;font-weight:500}
+.ctab td:nth-child(2){width:46%;padding:0 10px}.ctab td:last-child{text-align:right;width:52px;font-weight:700}
+.ctab .b{height:8px;background:#1c1c1c;border-radius:4px;overflow:hidden}.ctab .b i{display:block;height:100%;background:var(--ink)}
+.bdg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.bd{border-radius:14px;padding:12px;box-shadow:inset 0 0 0 1px var(--line);line-height:1.3}
+.bd b{display:block;font-size:15px}.bd span{font-size:12px;color:var(--mute)}
+.bd.on{background:var(--ink);color:#070707;box-shadow:none}.bd.on span{color:rgba(7,7,7,.62)}
+.bd:not(.on){opacity:.55}
+.news{margin:6px 0 0;display:grid;gap:8px}
+.nw{background:var(--ink);color:#070707;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.35;animation:up .5s var(--ease) both}
+.nw b{font-weight:800}
+.rank .brk{display:block;font-size:12px;color:var(--mute);font-weight:500;margin-top:2px}
+.plist .st{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.rules h3{font-size:18px;margin:22px 0 8px}
+.rules p{margin:0 0 10px;color:rgba(242,241,236,.82)}
+.rules table{width:100%;border-collapse:collapse;font-size:15px}
+.rules td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.rules td:first-child{font-weight:700;width:42%;padding-right:8px}
+.rules td:last-child{color:rgba(242,241,236,.78)}
+.gscroll{overflow-x:auto;margin:0 -20px;padding:0 20px}
+.gtab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+.gtab th{padding:8px 4px;font-size:13px;font-weight:600;color:var(--mute);text-align:center;vertical-align:bottom;cursor:pointer;min-width:62px}
+.gtab th .e{display:block;font-size:22px}
+.gtab th.win{background:var(--ink);color:#070707;border-radius:12px 12px 0 0}
+.gtab td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:center;font-weight:600}
+.gtab td:first-child{text-align:left;font-weight:500;white-space:nowrap}
+.gtab td.z{color:var(--faint)}
+.gtab tr.s td{color:var(--mute);background:#0d0d0d}
+.gtab tr.t td{font-size:18px;font-weight:800;background:#121212}
+.textlink{background:none;border:0;color:var(--mute);font-size:14px;text-decoration:underline;text-underline-offset:3px;min-height:44px;margin-top:6px}
+#sheet td.cat{cursor:help}
+</style>
+<section class="screen" id="lb" aria-labelledby="lbTitle">
+  <div class="bar"><button class="icon" id="lbBack" aria-label="Vissza">←</button><h2 id="lbTitle" class="wide">Ranglista</h2><button class="icon" id="lbShare" aria-label="Ranglista megosztása">↗</button></div>
+  <div class="body" id="lbBody"></div>
+</section>
+<section class="screen" id="player" aria-labelledby="plTitle">
+  <div class="bar"><button class="icon" id="plBack" aria-label="Vissza a ranglistához">←</button><h2 id="plTitle" class="wide"></h2></div>
+  <div class="body" id="plBody"></div>
+</section>
+<section class="screen" id="rules" aria-labelledby="ruT">
+  <div class="bar"><button class="icon" id="ruBack" aria-label="Vissza">←</button><h2 id="ruT" class="wide">Szabályok</h2></div>
+  <div class="body rules">
+    <p>A cél: 13 kör alatt minél több pontot gyűjteni. Minden körben öt kockával legfeljebb háromszor dobhatsz. Dobások között koppints azokra a kockákra, amelyeket meg akarsz tartani, a többit újradobhatod.</p>
+    <p>A kör végén az eredményt be kell írnod egy még üres rovatba. Ha egyikbe sem illik, valamelyiket ki kell húznod (0 pont). Minden rovat egyszer tölthető ki.</p>
+    <h3>Felső rész</h3>
+    <table><tbody>
+      <tr><td>Einer … Sechser</td><td>Az adott számú kockák összege. Pl. három 4-es a Viererbe: 12 pont.</td></tr>
+      <tr><td>Bonus</td><td>Ha a felső hat rovat összege legalább 63, +35 pont. (Ez kb. minden számból hármat jelent.)</td></tr>
+    </tbody></table>
+    <h3>Alsó rész</h3>
+    <table><tbody>
+      <tr><td>Dreierpasch</td><td>Legalább 3 egyforma: mind az öt kocka összege.</td></tr>
+      <tr><td>Viererpasch</td><td>Legalább 4 egyforma: mind az öt kocka összege.</td></tr>
+      <tr><td>Full House</td><td>3 egyforma + 2 egyforma (pl. 2-2-5-5-5): 25 pont.</td></tr>
+      <tr><td>Kleine Straße</td><td>4 egymást követő szám (pl. 2-3-4-5): 30 pont.</td></tr>
+      <tr><td>Große Straße</td><td>5 egymást követő szám (1–5 vagy 2–6): 40 pont.</td></tr>
+      <tr><td>Yacht</td><td>5 egyforma: 50 pont.</td></tr>
+      <tr><td>Chance</td><td>Bármi: mind az öt kocka összege.</td></tr>
+    </tbody></table>
+    <h3>Újabb Yacht és joker</h3>
+    <p>Ha már beírtál 50 pontot a Yachtba, minden további Yacht <b>+100 bónuszt</b> ér. Ha a Yacht rovatot kihúztad (0), nincs bónusz.</p>
+    <p>Az újabb Yachtot így írhatod be: ha a hozzá tartozó felső rovat (pl. öt 4-esnél a Vierer) még üres, oda kell. Ha az már tele van, bármelyik üres alsó rovatba beírhatod teljes értékkel (Full House 25, Kleine Straße 30, Große Straße 40). Ha az alsó rész is tele van, egy üres felső rovatot kell kihúznod.</p>
+    <h3>Tippek az apphoz</h3>
+    <p>A táblázatban halványan látod, melyik rovat mennyit érne. Egy koppintás kijelöli, a második beírja. A rovat nevére koppintva itt is megnézheted a szabályát. Dobni a telefon megrázásával is lehet.</p>
+    <p>Ha többen ugyanannyi ponttal végeztek, mindegyikük győztesnek számít.</p>
+  </div>
+</section>
+
 <!-- ============ GAME (score sheet) ============ -->
 <style>
 #game .bar{border-bottom:1px solid var(--line)}
 .round{flex:1;text-align:center;font-weight:700;font-stretch:115%}
 .round small{display:block;font-size:13px;font-weight:500;color:var(--mute);font-stretch:100%}
 .sheet{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
-table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
-thead th{position:sticky;top:0;z-index:2;background:#0b0b0b;padding:8px 2px 7px;font-weight:600;font-size:13px;border-bottom:1px solid var(--line);vertical-align:bottom}
-thead th .e{display:block;font-size:22px;line-height:1.2}
-thead th .n{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
-thead th.cur{background:var(--ink);color:#070707}thead th.cur .n{color:#070707}
-th.cat,td.cat{text-align:left;padding-left:16px;width:38%;font-weight:500;white-space:nowrap}
-tbody td{height:44px;text-align:center;border-bottom:1px solid var(--line);font-size:17px;font-weight:600;padding:0}
-td.cat{font-size:15px}
-td.colcur{background:rgba(242,241,236,.045)}
-tr.sum td{background:#0d0d0d;font-size:15px;color:var(--mute);font-weight:600}
-tr.sum td.cat{color:var(--mute)}
-tr.total td{background:#121212;font-size:19px;font-weight:800;color:var(--ink);font-stretch:115%}
-tr.gap td{height:10px;border:0;background:transparent}
+#sheet table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#sheet thead th{position:sticky;top:0;z-index:2;background:#0b0b0b;padding:8px 2px 7px;font-weight:600;font-size:13px;border-bottom:1px solid var(--line);vertical-align:bottom}
+#sheet thead th .e{display:block;font-size:22px;line-height:1.2}
+#sheet thead th .n{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
+#sheet thead th .tt{display:block;font-size:12px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}#sheet thead th.cur .tt{color:rgba(7,7,7,.6)}
+#sheet thead th.cur{background:var(--ink);color:#070707}#sheet thead th.cur .n{color:#070707}
+#sheet th.cat,#sheet td.cat{text-align:left;padding-left:16px;width:38%;font-weight:500;white-space:nowrap}
+#sheet tbody td{height:44px;text-align:center;border-bottom:1px solid var(--line);font-size:17px;font-weight:600;padding:0}
+#sheet td.cat{font-size:15px}
+#sheet td.colcur{background:rgba(242,241,236,.045)}
+#sheet tr.sum td{background:#0d0d0d;font-size:15px;color:var(--mute);font-weight:600}
+#sheet tr.sum td.cat{color:var(--mute)}
+#sheet tr.total td{background:#121212;font-size:19px;font-weight:800;color:var(--ink);font-stretch:115%}
+#sheet tr.gap td{height:10px;border:0;background:transparent}
 .cell{width:100%;height:44px;display:block;font-weight:600;font-size:17px}
 .cell.pot{color:rgba(242,241,236,.42);font-weight:500}
 .cell.zero{color:rgba(242,241,236,.2)}
 .cell.sel{background:var(--ink);color:#070707;font-weight:800;animation:pulse 1.1s ease-in-out infinite}
+#sheet span.cell{line-height:44px}
+.cell.rsel{box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink);font-weight:800;display:grid;place-items:center;animation:pulse2 1.1s ease-in-out infinite}
+@keyframes pulse2{50%{box-shadow:inset 0 0 0 2px rgba(242,241,236,.25)}}
 @keyframes pulse{50%{box-shadow:inset 0 0 0 3px #070707}}
 .just{animation:just 1s var(--ease)}
 @keyframes just{0%{background:var(--ink);color:#070707}100%{background:transparent}}
@@ -228,6 +366,7 @@ tr.gap td{height:10px;border:0;background:transparent}
     <button class="icon" id="bMenu" aria-label="Menü">←</button>
     <div class="round" id="roundLbl"></div>
     <button class="icon rxBtn" aria-label="Reakció küldése">🙂</button>
+    <button class="icon hapBtn" aria-label="Rezgés ki/be">📳</button>
     <button class="icon sndBtn" aria-label="Hang ki/be">🔊</button>
   </div>
   <div class="sheet" id="sheet"></div>
@@ -310,10 +449,11 @@ tr.gap td{height:10px;border:0;background:transparent}
     <div class="win" id="winBox"></div>
     <h2 id="eTitle" class="small" style="margin:18px 0 0;font-weight:500">Végeredmény</h2>
     <ol class="rank" id="rank"></ol>
+    <div class="news" id="endNews" aria-live="polite"></div>
   </div>
   <div class="foot two">
     <button class="btn" id="bRematch">Visszavágó</button>
-    <button class="btn ghost" data-go="stats">Statisztika</button>
+    <button class="btn ghost" id="bEndStats">Ranglista</button>
     <button class="btn ghost" data-go="home">Főmenü</button>
   </div>
 </section>
@@ -438,13 +578,97 @@ function applyStats(stats,rows,t){
   stats.history=stats.history.slice(0,60);
   return stats;
 }
-globalThis.YZ={CATS,UP,LOW,counts,sum,isYacht,base,options,totals,newPlayer,applyStats};
+/* ---------- leaderboard engine (pure) ----------
+   A game: {id,t,n,ps:[{id,n,e,s,w,y,yb,sc:{cat:score|null}}]} */
+const CAT_MAX={ones:5,twos:10,threes:15,fours:20,fives:25,sixes:30,three:30,four:30,full:25,small:30,large:40,yacht:50,chance:30};
+const upperOf=sc=>UP.reduce((a,c)=>a+((sc&&sc[c.id])||0),0);
+const zerosOf=sc=>CATS.reduce((a,c)=>a+(sc&&sc[c.id]===0?1:0),0);
+function lbFilter(games,f={},me=null){
+  const now=f.now||Date.now(),y=new Date(now).getFullYear();
+  const since={all:0,year:new Date(y,0,1).getTime(),d30:now-30*864e5,d7:now-7*864e5}[f.period||'all']||0;
+  return (games||[]).filter(g=>g&&g.ps&&g.ps.length&&g.t>=since
+    &&(f.size==='2'?g.n===2:f.size==='34'?g.n>=3:f.size==='1'?g.n===1:true)
+    &&(f.who==='mine'&&me?g.ps.some(p=>p.id===me):true)).sort((a,b)=>a.t-b.t);
+}
+function lbPlayers(games){
+  const M={};
+  for(const g of games){
+    const sc=g.ps.map(p=>p.s).sort((a,b)=>b-a),top=sc[0],second=sc.length>1?sc[1]:0,tie=sc.length>1&&sc[0]===sc[1];
+    for(const p of g.ps){
+      const s=M[p.id]||(M[p.id]={id:p.id,name:p.n,emoji:p.e,games:0,mgames:0,wins:0,pts:0,best:0,bestT:0,worst:Infinity,yachts:0,maxY:0,
+        bonusN:0,zeros:0,maxZeros:0,clean:0,streak:0,bestStreak:0,cat:{},hist:[],bigWin:0,closeWin:Infinity,fourWin:0,lastT:0,maxUp:0,ybTotal:0});
+      s.name=p.n;s.emoji=p.e;s.games++;s.pts+=p.s;s.lastT=g.t;
+      if(p.s>s.best){s.best=p.s;s.bestT=g.t}s.worst=Math.min(s.worst,p.s);
+      const won=g.n>1&&p.s===top; // solo practice never counts as a win (or a loss)
+      if(g.n>1){s.mgames++;
+        if(won){s.wins++;s.streak++;s.bestStreak=Math.max(s.bestStreak,s.streak);
+          const m=tie?0:top-second;if(!tie){s.bigWin=Math.max(s.bigWin,m);s.closeWin=Math.min(s.closeWin,m)}if(g.n>=4)s.fourWin++}
+        else s.streak=0}
+      s.yachts+=p.y||0;s.maxY=Math.max(s.maxY,p.y||0);s.ybTotal+=p.yb||0;
+      const up=upperOf(p.sc),z=zerosOf(p.sc);s.maxUp=Math.max(s.maxUp,up);
+      if(up>=63)s.bonusN++;s.zeros+=z;s.maxZeros=Math.max(s.maxZeros,z);if(z===0&&p.sc&&CATS.every(c=>typeof p.sc[c.id]==='number'))s.clean++;
+      for(const c of CATS){const v=p.sc?p.sc[c.id]:null;if(typeof v!=='number')continue;const k=s.cat[c.id]||(s.cat[c.id]={sum:0,n:0,hit:0,max:0});k.sum+=v;k.n++;if(v>0)k.hit++;if(v>=CAT_MAX[c.id])k.max++}
+      s.hist.push({t:g.t,s:p.s,w:won,id:g.id});
+    }
+  }
+  return Object.values(M).map(s=>({...s,rate:s.mgames?s.wins/s.mgames:0,avg:s.pts/s.games,bonusRate:s.bonusN/s.games,zeroAvg:s.zeros/s.games,worst:s.worst===Infinity?0:s.worst,closeWin:s.closeWin===Infinity?null:s.closeWin}));
+}
+function lbRecords(games){
+  const R=[],best=(title,unit,score,pick,low)=>{let b=null;
+    for(const g of games)for(const p of pick(g)){const v=score(p,g);if(v===null||v===undefined)continue;if(!b||(low?v<b.v:v>b.v))b={v,p,g}}
+    if(b)R.push({title,unit,v:b.v,who:b.p,t:b.g.t,n:b.g.n})};
+  const gs=g=>g.ps,winner=g=>{const t=Math.max(...g.ps.map(p=>p.s));return g.ps.filter(p=>p.s===t)};
+  const margin=g=>{const s=g.ps.map(p=>p.s).sort((a,b)=>b-a);return s.length>1?s[0]-s[1]:null};
+  best('Legmagasabb pontszám','pont',p=>p.s,gs);
+  best('Legnagyobb győzelmi különbség','pont',(p,g)=>margin(g),g=>winner(g).length===1?winner(g):[]);
+  best('Legszorosabb győzelem','pont',(p,g)=>{const m=margin(g);return m>0?m:null},g=>winner(g).length===1?winner(g):[],true);
+  best('Legtöbb Yacht egy játszmában','Yacht',p=>p.y||null,gs);
+  best('Legnagyobb felső összeg','pont',p=>upperOf(p.sc),gs);
+  best('Legkisebb győztes pontszám','pont',p=>p.s,g=>g.n>1?winner(g):[],true);
+  best('Legtöbb nulla egy játszmában','rovat',p=>zerosOf(p.sc)||null,gs);
+  best('Legtöbb Yacht-bónusz','pont',p=>p.yb||null,gs);
+  return R;
+}
+function lbH2H(games){
+  const P={};
+  for(const g of games)for(const a of g.ps)for(const b of g.ps){if(a.id===b.id)continue;
+    const k=a.id+'|'+b.id,r=P[k]||(P[k]={a:a.id,b:b.id,w:0,l:0,d:0,diff:0});
+    if(a.s>b.s)r.w++;else if(a.s<b.s)r.l++;else r.d++;r.diff+=a.s-b.s}
+  return P;
+}
+const BADGES=[
+  {id:'win1',name:'Első győzelem',desc:'Nyerj meg egy játszmát.',ok:s=>s.wins>=1},
+  {id:'yacht',name:'Yacht!',desc:'Dobj egy Yachtot (5 egyforma).',ok:s=>s.yachts>=1},
+  {id:'yacht2',name:'Dupla Yacht',desc:'Két Yacht egy játszmában.',ok:s=>s.maxY>=2},
+  {id:'p250',name:'250 felett',desc:'Érj el legalább 250 pontot.',ok:s=>s.best>=250},
+  {id:'p300',name:'300-as klub',desc:'Érj el legalább 300 pontot.',ok:s=>s.best>=300},
+  {id:'bonus5',name:'Bónuszvadász',desc:'Szerezd meg a felső bónuszt 5 játszmában.',ok:s=>s.bonusN>=5},
+  {id:'clean',name:'Tiszta lap',desc:'Egy játszma egyetlen nullás rovat nélkül.',ok:s=>s.clean>=1},
+  {id:'streak3',name:'Sorozat',desc:'Nyerj 3-at egymás után.',ok:s=>s.bestStreak>=3},
+  {id:'streak5',name:'Verhetetlen',desc:'Nyerj 5-öt egymás után.',ok:s=>s.bestStreak>=5},
+  {id:'close',name:'Hajszál',desc:'Nyerj legfeljebb 5 ponttal.',ok:s=>s.closeWin!==null&&s.closeWin<=5},
+  {id:'crush',name:'Lemosás',desc:'Nyerj legalább 100 ponttal.',ok:s=>s.bigWin>=100},
+  {id:'four',name:'Kockakirály',desc:'Nyerj meg egy négyfős játszmát.',ok:s=>s.fourWin>=1},
+  {id:'street',name:'Utcaseprő',desc:'Írj be 10-szer Große Straßét.',ok:s=>((s.cat.large||{}).hit||0)>=10},
+  {id:'g25',name:'Veterán',desc:'Játssz 25 játszmát.',ok:s=>s.games>=25},
+  {id:'g100',name:'Törzsvendég',desc:'Játssz 100 játszmát.',ok:s=>s.games>=100},
+  {id:'unlucky',name:'Balszerencse',desc:'Legalább 5 nullás rovat egy játszmában.',ok:s=>s.maxZeros>=5}
+];
+const badgesOf=s=>s?BADGES.filter(b=>b.ok(s)).map(b=>b.id):[];
+/* what changed for each player because of one game: new personal best, new badges */
+function gameNews(games,gameId){
+  const before=lbPlayers(games.filter(g=>g.id!==gameId)),after=lbPlayers(games),g=games.find(x=>x.id===gameId);if(!g)return [];
+  return g.ps.map(p=>{const b=before.find(x=>x.id===p.id),a=after.find(x=>x.id===p.id);
+    const nb=badgesOf(a).filter(id=>!badgesOf(b).includes(id));
+    return {id:p.id,name:p.n,emoji:p.e,record:!!(b&&b.games>0&&p.s>b.best),prev:b?b.best:0,score:p.s,badges:nb}}).filter(x=>x.record||x.badges.length);
+}
+globalThis.YZ={CATS,UP,LOW,counts,sum,isYacht,base,options,totals,newPlayer,applyStats,CAT_MAX,upperOf,zerosOf,lbFilter,lbPlayers,lbRecords,lbH2H,BADGES,badgesOf,gameNews};
 }
 </script>
 
 <!-- ============ APP ============ -->
 <script type="module">
-const {CATS,UP,LOW,isYacht,options,totals,newPlayer,applyStats,counts}=globalThis.YZ;
+const {CATS,UP,LOW,isYacht,options,totals,newPlayer,applyStats,counts,CAT_MAX,lbFilter,lbPlayers,lbRecords,lbH2H,BADGES,badgesOf,gameNews}=globalThis.YZ;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -491,6 +715,18 @@ const snd={ctx:null,on:load('yz.snd',true),out:null,wet:null,noise:null,
 const unlockAudio=()=>{snd.init();const c=snd.ctx;if(!c)return;if(c.state!=='running')c.resume().catch(()=>{});
   try{const b=c.createBufferSource();b.buffer=c.createBuffer(1,1,22050);b.connect(c.destination);b.start(0)}catch(e){}};
 ['pointerdown','touchend','click'].forEach(ev=>addEventListener(ev,unlockAudio,{capture:true,passive:true}));
+/* haptics: Android → navigator.vibrate; iPhone (iOS 17.4+/18) → a hidden <input switch> whose toggle fires the Taptic Engine.
+   iPhone only buzzes during/just after a tap, so remote events may stay silent there. */
+const hap={on:load('yz.hap',true),lab:null,last:0,until:0,
+  pulse(){if(!this.on)return;const now=performance.now();if(now-this.last<45)return;this.last=now;
+    if(typeof navigator.vibrate==='function'){try{navigator.vibrate(16)}catch(e){}return}
+    try{if(!this.lab){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;
+      l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';l.appendChild(i);document.body.appendChild(l);this.lab=l}
+      this.lab.click()}catch(e){}},
+  pattern(n,gap=110){for(let k=0;k<n;k++)setTimeout(()=>this.pulse(),k*gap)},
+  window(ms){this.until=performance.now()+ms}, // dice hits right after my own tap
+  hit(v){if(v>5&&performance.now()<this.until)this.pulse()}
+};
 
 /* ---------- 3D engine: three.js + cannon-es (2D fallback if it can't load) ---------- */
 const N={1:[0,1,0],6:[0,-1,0],2:[1,0,0],5:[-1,0,0],3:[0,0,1],4:[0,0,-1]};
@@ -615,7 +851,7 @@ async function make3D(canvas){
   function frame(now){
     if(!running)return;requestAnimationFrame(frame);A.update(now);
     if(playing){const {sim,idx}=playing,fi=Math.min(sim.frames.length-1,Math.floor((now-playing.t0)/16.667));applyFrame(dice,idx,sim,fi);
-      let c=0;for(const ev of sim.events)if(ev.f>playing.last&&ev.f<=fi&&c<3){snd.thock(ev.v,ev.hi);c++}
+      let c=0;for(const ev of sim.events)if(ev.f>playing.last&&ev.f<=fi&&c<3){snd.thock(ev.v,ev.hi);hap.hit(ev.v);c++}
       playing.last=fi;
       if(fi>=sim.frames.length-1){idx.forEach(di=>{rest[di].p.copy(dice[di].position);rest[di].p.y=.5;rest[di].q.copy(dice[di].quaternion)});
         const done=playing.done;playing=null;Promise.all(idx.map(di=>tween(dice[di],rest[di].p.clone(),rest[di].q.clone(),120))).then(done)}}
@@ -681,7 +917,7 @@ function make2D(root){
     hold(i,on){held[i]=on?1:0;draw();return Promise.resolve()},
     async throwDice(idx,res){busy=true;mode='arena';draw();snd.whoosh();idx.forEach(i=>{el[i].classList.remove('roll');void el[i].offsetWidth;el[i].classList.add('roll')});
       const t0=performance.now();while(performance.now()-t0<700){idx.forEach(i=>{el[i].innerHTML=pipHTML(rnd6())});if(Math.random()<.5)snd.thock(4+Math.random()*4,true);await wait(70)}
-      idx.forEach((i,k)=>{vals[i]=res[k];el[i].classList.remove('roll')});draw();snd.thock(8,false);busy=false}};
+      idx.forEach((i,k)=>{vals[i]=res[k];el[i].classList.remove('roll')});draw();snd.thock(8,false);hap.hit(8);busy=false}};
 }
 let D=null;
 const diceReady=(async()=>{
@@ -691,7 +927,7 @@ const diceReady=(async()=>{
 
 /* ---------- app state ---------- */
 const CFG=window.YZ_CONFIG||{},ONLINE=!!(window.YZ_MOCK_API||(CFG.supabaseUrl&&CFG.supabaseAnonKey));
-let S=null,sel=null,busy=false;
+let S=null,sel=null,busy=false,remoteSel=null;
 const NET={api:null,user:null,profile:null,gid:null,sub:null,online:new Set(),queue:Promise.resolve(),pending:0,lobby:null,active:null,rxAt:0,rxN:0};
 const loadLocal=()=>{const s=load('yz.save',null);if(s&&!s.mode)s.mode='local';return s};
 const save=()=>{if(S&&S.mode==='local')store('yz.save',S.done?null:S)};
@@ -706,7 +942,7 @@ let toastT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3400)}
 const ERR={NOT_FOUND:'Nincs ilyen kódú nyitott játék.',STARTED:'Ez a játék már elindult.',FULL:'Ez a játék megtelt (4 fő).',ACTIVE_GAME:'Van egy folyamatban lévő játszmád. Előbb fejezd be, vagy add fel.',
   NOT_YOUR_TURN:'Most nem te jössz.',STALE:'Frissítettem az állást.',WRONG_PIN:'Ez a név már foglalt, vagy rossz a PIN.',CONFIRM_ON:'A Supabase-ben kapcsold ki az e-mail megerősítést (lásd README).',
-  NEED_PLAYERS:'Legalább 2 játékos kell.',NOT_HOST:'Csak a házigazda indíthatja.',NO_PROFILE:'Előbb add meg a neved.',BAD_NAME:'Adj meg egy nevet.',NOT_LOGGED_IN:'Jelentkezz be újra.',NETWORK:'Nincs kapcsolat a szerverrel.'};
+  NEED_PLAYERS:'Legalább 2 játékos kell.',NOT_HOST:'Csak a házigazda indíthatja.',NO_PROFILE:'Előbb add meg a neved.',BAD_NAME:'Adj meg egy nevet.',NOT_LOGGED_IN:'Jelentkezz be újra.',TOO_SOON:'Egy percen belül csak egyszer lehet bökni.',YOUR_TURN:'Most te jössz, nem kell bökni. 🙂',NETWORK:'Nincs kapcsolat a szerverrel.'};
 const errMsg=e=>ERR[e?.code]||ERR[e?.message]||('Hiba: '+(e?.message||e));
 
 /* ---------- backend (Supabase) ---------- */
@@ -732,7 +968,7 @@ async function initAPI(){
     setProfile:(n,e)=>rpc('yz_set_profile',{p_name:n,p_emoji:e}),
     create:()=>rpc('yz_create'),join:c=>rpc('yz_join',{p_code:c}),leave:id=>rpc('yz_leave',{p_game:id}),abandon:id=>rpc('yz_abandon',{p_game:id}),
     start:(id,s)=>rpc('yz_start',{p_game:id,p_state:s}),move:(id,v,s)=>rpc('yz_move',{p_game:id,p_version:v,p_state:s}),
-    rematch:id=>rpc('yz_rematch',{p_game:id}),async active(){const g=await rpc('yz_my_active');return g&&g.id?g:null},history:()=>rpc('yz_history'),ping:()=>rpc('yz_ping'),
+    rematch:id=>rpc('yz_rematch',{p_game:id}),async active(){const g=await rpc('yz_my_active');return g&&g.id?g:null},history:()=>rpc('yz_history'),feed:()=>rpc('yz_feed'),nudge:id=>rpc('yz_nudge',{p_game:id}),ping:()=>rpc('yz_ping'),
     async game(id){const {data,error}=await sb.from('games').select('*').eq('id',id).maybeSingle();if(error)throw fail(error);return data},
     subscribe(id,h,me){const ch=sb.channel('game:'+id,{config:{presence:{key:me},broadcast:{self:false}}});
       ch.on('postgres_changes',{event:'UPDATE',schema:'public',table:'games',filter:'id=eq.'+id},p=>h.onRow(p.new));
@@ -753,6 +989,9 @@ async function boot(){
   try{await initAPI()}catch(e){console.warn(e);toast('Nem érem el a szervert, most csak az egy telefonos mód megy.');return}
   NET.api.onAuth((u,ev)=>{if(authed&&(u?.id||null)===(NET.user?.id||null))return;authed=true;afterAuth(u)});
   setInterval(()=>{if(NET.profile&&document.visibilityState==='visible')NET.api.ping().catch(()=>{})},25000);
+  // safety net: if a realtime update is ever missed, catch up within a few seconds
+  setInterval(()=>{if(NET.gid&&!NET.pending&&document.visibilityState==='visible'&&(onScreen('lobby')||onScreen('game')||onScreen('end')))resync()},4000);
+  setInterval(()=>{if(isOnline()&&onScreen('game')&&!mine()&&!busy)renderSheet()},30000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!NET.profile)return;NET.api.ping().catch(()=>{});resync();refreshActive().then(()=>{if(onScreen('home'))renderHome()})});
 }
 async function afterAuth(u){
@@ -825,7 +1064,7 @@ function renderHome(){
   if(loc&&!loc.done)b.push(['resumeLocal',`Folytatás egy telefonon · ${loc.round}/13. kör`,A?'ghost':'']);
   if(logged&&!A)b.push(['create','Új online játék',''],['join','Csatlakozás kóddal','ghost']);
   if(ONLINE&&!logged)b.push(['login','Belépés az online játékhoz','']);
-  b.push(['local','Egy telefonon','ghost'],['stats','Statisztika','ghost']);
+  b.push(['local','Egy telefonon','ghost'],['stats','Ranglista és statisztika','ghost'],['rules','Játékszabályok','textlink']);
   $('#homeBtns').innerHTML=b.map(([a,t,c],i)=>`<button class="btn ${c} rev" style="--d:${120+i*70}ms" data-act="${a}">${esc(t)}</button>`).join('');
   const chip=$('#meChip');chip.hidden=!logged;if(logged)chip.innerHTML=`<span>${esc(NET.profile.emoji)}</span>${esc(NET.profile.name)}`;
   $('#installHint').hidden=!(ONLINE&&isIOS&&!standalone());
@@ -833,7 +1072,7 @@ function renderHome(){
 }
 $('#homeBtns').addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(!a)return;
   if(a==='resume')resumeOnline(NET.active);if(a==='resumeLocal'){S=loadLocal();startLocal(false)}
-  if(a==='create')createGame();if(a==='join')show('join');if(a==='login')show('login');if(a==='local')show('setup');if(a==='stats')show('stats')});
+  if(a==='create')createGame();if(a==='join')show('join');if(a==='login')show('login');if(a==='local')show('setup');if(a==='stats')openLb('home');if(a==='rules')openRules()});
 
 /* ---------- lobby ---------- */
 async function createGame(){try{const g=await NET.api.create();NET.active=g;resumeOnline(g)}catch(e){toast(errMsg(e))}}
@@ -842,11 +1081,11 @@ async function joinCode(c){c=String(c).trim().toUpperCase();if(!/^[A-Z]{4}$/.tes
 $('#bJoin').addEventListener('click',()=>joinCode($('#jCode').value));
 $('#jCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4)});
 $('#jCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCode(e.target.value)});
-function resumeOnline(g){if(!g)return;subscribeGame(g.id);if(g.status==='lobby'){NET.lobby=g;renderLobby(g);show('lobby')}else startOnline(g,false)}
+function resumeOnline(g){if(!g)return;subscribeGame(g.id);if(g.status==='lobby'){NET.lobby=g;renderLobby(g);show('lobby');getFeed().then(()=>{if(onScreen('lobby'))renderLobby(NET.lobby)}).catch(()=>{})}else startOnline(g,false)}
 function renderLobby(g){if(!g)return;NET.lobby=g;
   $('#lbCode').innerHTML=[...g.code].map(c=>`<span class="tile">${esc(c)}</span>`).join('');$('#lbCode').setAttribute('aria-label','Kód: '+g.code);
   const ps=g.state?.players||[],host=g.host===NET.user?.id;
-  $('#lbList').innerHTML=ps.map(p=>`<li><span class="e">${esc(p.emoji)}</span><span class="nm">${esc(p.name)}${p.id===NET.user?.id?' <small>(te)</small>':''}</span>${p.id===g.host?'<span class="tag2">házigazda</span>':''}<i class="dot ${NET.online.has(p.id)||p.id===NET.user?.id?'on':''}" aria-label="${NET.online.has(p.id)?'online':'nem elérhető'}"></i></li>`).join('')
+  $('#lbList').innerHTML=ps.map(p=>`<li><span class="e">${esc(p.emoji)}</span><span class="nm">${esc(p.name)}${p.id===NET.user?.id?' <small>(te)</small>':''}${LB.feed?(()=>{const s=lbPlayers(LB.feed).find(x=>x.id===p.id);return `<span class="st">${s?`${s.wins} győzelem · rekord ${s.best} · ${s.games} játszma`:'még nincs befejezett játszmája'}</span>`})():''}</span>${p.id===g.host?'<span class="tag2">házigazda</span>':''}<i class="dot ${NET.online.has(p.id)||p.id===NET.user?.id?'on':''}" aria-label="${NET.online.has(p.id)?'online':'nem elérhető'}"></i></li>`).join('')
     +(ps.length<4?`<li class="wait">${ps.length<2?'Várjuk a többieket…':'Még csatlakozhatnak (max. 4)'}</li>`:'');
   const b=$('#bLbStart');b.hidden=!host;b.disabled=ps.length<2;b.textContent=ps.length<2?'Várj legalább még egy játékosra':`Indítás · ${ps.length} játékos`;
   $('#lbWait').hidden=host;
@@ -864,7 +1103,7 @@ $('#bLbStart').addEventListener('click',async e=>{const g=NET.lobby;if(!g)return
 /* ---------- realtime ---------- */
 function unsubscribe(){NET.sub?.close();NET.sub=null;NET.gid=null;NET.online=new Set()}
 function subscribeGame(id){if(NET.sub&&NET.gid===id)return;unsubscribe();NET.gid=id;
-  NET.sub=NET.api.subscribe(id,{onRow,onRx:p=>{if(p&&p.e&&RX.includes(p.e))fly(p.e,true)},
+  NET.sub=NET.api.subscribe(id,{onRow,onRx:p=>{if(p&&p.e&&RX.includes(p.e))fly(p.e,true);if(p&&'s' in p&&(p.s===null||CATS.some(c=>c.id===p.s))&&S&&!mine()){remoteSel=p.s;if(onScreen('game'))renderSheet()}},
     onPresence:k=>{NET.online=new Set(k);if(onScreen('lobby'))renderLobby(NET.lobby);if(isOnline()&&onScreen('game'))renderSheet()},
     onStatus:st=>{if(st==='SUBSCRIBED')resync()}},NET.user.id)}
 async function resync(){if(!NET.gid||!NET.api)return;try{const r=await NET.api.game(NET.gid);if(r)onRow(r)}catch(e){}}
@@ -877,17 +1116,20 @@ function onRow(row){
   if(row.status==='lobby'){NET.lobby=row;NET.active=row;if(onScreen('lobby'))renderLobby(row);return}
   if(!S||S.gid!==row.id){if(row.status==='playing'&&onScreen('lobby'))startOnline(row,true);return}
   if(row.next_game&&!S.nextGame){S.nextGame=row.next_game;if(onScreen('end')){$('#bRematch').textContent='Csatlakozás a visszavágóhoz';toast('Visszavágó indult!')}}
+  if(row.nudged_at&&row.nudged_at!==S.nudgedAt){S.nudgedAt=row.nudged_at;if(mine()&&onScreen('game')||mine()&&$('#dice').classList.contains('on')){toast(`${row.nudged_by||'Valaki'} megbökött: te jössz!`);snd.fanfare();hap.pattern(3,120)}}
   if(row.version<=S.v)return;
   enqueue(()=>applyRemote(row));
 }
 let chain=Promise.resolve();
 const enqueue=fn=>chain=chain.then(fn).catch(e=>console.warn(e));
-function fromRow(r){return {...r.state,mode:'online',gid:r.id,v:r.version,code:r.code,nextGame:r.next_game||null}}
-function wire(s){const {mode,gid,v,code,nextGame,...w}=s;return JSON.parse(JSON.stringify(w))}
+function fromRow(r){return {...r.state,mode:'online',gid:r.id,v:r.version,code:r.code,nextGame:r.next_game||null,nudgedAt:r.nudged_at||null}}
+const ago=t=>{const m=Math.floor((Date.now()-t)/60000);return m<1?'épp most lépett':m<60?`${m} perce lépett`:m<1440?`${Math.floor(m/60)} órája lépett`:`${Math.floor(m/1440)} napja lépett`};
+async function nudge(){if(!isOnline())return;try{await NET.api.nudge(S.gid);hap.pulse();toast(`Megbökted: ${P().name}`)}catch(e){toast(errMsg(e))}}
+function wire(s){const {mode,gid,v,code,nextGame,nudgedAt,...w}=s;return JSON.parse(JSON.stringify(w))}
 async function applyRemote(row){
   if(!S||S.gid!==row.id||row.version<=S.v)return;
   const n=row.state,prev=S,step=row.version===S.v+1&&NET.pending===0;
-  const adopt=()=>{S=fromRow(row);S.nextGame=prev.nextGame||row.next_game||null;NET.active=row.status==='done'?null:row};
+  const adopt=()=>{remoteSel=null;S=fromRow(row);S.nextGame=prev.nextGame||row.next_game||null;NET.active=row.status==='done'?null:row};
   if(!onScreen('game')&&!onScreen('end')){adopt();return}
   if(!step){adopt();sel=null;if(S.done){if(!onScreen('end'))endGame()}else{renderSheet();if(D&&$('#dice').classList.contains('on')){await D.layout(S.dice,S.held,S.rolled?'arena':'row',false);renderHud()}}return}
   if((n.lastCommit?.seq||0)!==(prev.lastCommit?.seq||0)){adopt();sel=null;return presentCommit(n.lastCommit.pi,n.lastCommit.cat)}
@@ -898,6 +1140,7 @@ async function applyRemote(row){
 }
 function push(){
   if(!isOnline())return save();
+  S.at=Date.now();
   const v=S.v,snap=wire(S),gid=S.gid;S.v=v+1;NET.pending++;
   NET.queue=NET.queue.then(()=>NET.api.move(gid,v,snap)).then(()=>{NET.pending--},e=>{NET.pending--;if(e.code!=='STALE')toast(errMsg(e));if(S&&S.gid===gid){S.v=-1;resync()}});
 }
@@ -909,7 +1152,7 @@ function newGame(ps){
   save();startLocal(true);
 }
 async function startLocal(isNew){sel=null;show('game');renderSheet();await openDice();
-  if(isNew&&S.fresh){S.fresh=false;save();await drawStarter()}else announceTurn()}
+  if(isNew&&S.fresh&&S.players.length>1){S.fresh=false;save();await drawStarter()}else{S.fresh=false;save();announceTurn()}}
 async function startOnline(row,fresh){
   subscribeGame(row.id);S=fromRow(row);sel=null;NET.active=row;show('game');renderSheet();
   if(S.done)return endGame();
@@ -954,7 +1197,7 @@ async function roll(){
   if(!S.rolled)S.held=[0,0,0,0,0];
   const idx=[0,1,2,3,4].filter(i=>!S.held[i]);if(!idx.length)return;
   const res=idx.map(()=>rnd6());idx.forEach((i,k)=>S.dice[i]=res[k]);
-  S.left--;S.rolled=true;S.rollSeq=(S.rollSeq||0)+1;S.lastRoll={idx,res};sel=null;push();
+  S.left--;S.rolled=true;S.rollSeq=(S.rollSeq||0)+1;S.lastRoll={idx,res};sel=null;hap.pulse();hap.window(2600);push();
   await presentRoll(idx,res);
 }
 async function presentRoll(idx,res){
@@ -965,7 +1208,7 @@ async function presentRoll(idx,res){
 }
 async function toggleHold(i){
   if(!S||!S.rolled||S.left===0||busy||!D||D.busy()||!mine())return;
-  S.held[i]=S.held[i]?0:1;snd.hold();push();await D.hold(i,!!S.held[i]);
+  S.held[i]=S.held[i]?0:1;snd.hold();hap.pulse();push();await D.hold(i,!!S.held[i]);
 }
 $('#bRoll').addEventListener('click',()=>{askMotion();roll()});
 $('#bSheet').addEventListener('click',()=>{if(!busy)closeDice()});
@@ -993,7 +1236,7 @@ async function beer(){
   const [l,r]=box.children,D0=1900,o={duration:D0,easing:'cubic-bezier(.25,.8,.3,1)',fill:'both'};
   l.animate([{transform:'translateX(-70vw) rotate(-30deg) scaleX(-1)'},{transform:'translateX(-8px) rotate(14deg) scaleX(-1)',offset:.36},{transform:'translateX(-34px) rotate(4deg) scaleX(-1)',offset:.48},{transform:'translateX(-30px) rotate(2deg) scaleX(-1)',offset:.85},{transform:'translateX(-70vw) rotate(-20deg) scaleX(-1)'}],o);
   r.animate([{transform:'translateX(70vw) rotate(30deg)'},{transform:'translateX(8px) rotate(-14deg)',offset:.36},{transform:'translateX(34px) rotate(-4deg)',offset:.48},{transform:'translateX(30px) rotate(-2deg)',offset:.85},{transform:'translateX(70vw) rotate(20deg)'}],o);
-  setTimeout(()=>{snd.clink();for(let i=0;i<22;i++){const f=document.createElement('i');f.className='foam';box.appendChild(f);const a=Math.random()*Math.PI-Math.PI,v=80+Math.random()*150,dx=Math.cos(a)*v,dy=Math.sin(a)*v,s=.4+Math.random()*1.2;
+  setTimeout(()=>{snd.clink();hap.pattern(3,130);for(let i=0;i<22;i++){const f=document.createElement('i');f.className='foam';box.appendChild(f);const a=Math.random()*Math.PI-Math.PI,v=80+Math.random()*150,dx=Math.cos(a)*v,dy=Math.sin(a)*v,s=.4+Math.random()*1.2;
     f.animate([{transform:`translate(0,0) scale(${s})`,opacity:1},{transform:`translate(${dx}px,${dy}px) scale(${s})`,opacity:1,offset:.45},{transform:`translate(${dx*1.3}px,${dy+260}px) scale(${s*.5})`,opacity:0}],{duration:1300,easing:'cubic-bezier(.2,.7,.4,1)',fill:'forwards'})}},D0*.36);
   textBurst('Yacht!');
   await wait(D0+200);box.remove();if(!c.children.length)c.classList.remove('on');
@@ -1004,19 +1247,19 @@ async function beer(){
 function renderSheet(){
   if(!S)return;const p=P(),o=S.rolled?options(p,S.dice):{out:{}},me=NET.user?.id,my=mine();
   $('#roundLbl').innerHTML=`${Math.min(S.round,13)}/13. kör<small>${isOnline()&&my?'Te jössz':`${esc(p.emoji)} ${esc(p.name)} jön`}</small>`;
-  const head=`<thead><tr><th class="cat"><span class="n">Rovat</span></th>${S.players.map((q,i)=>`<th class="${i===S.cur?'cur':''} ${isOnline()&&q.id!==me&&!NET.online.has(q.id)?'off':''}"><span class="e">${esc(q.emoji)}</span><span class="n">${isOnline()&&q.id===me?'Te':esc(q.name)}</span></th>`).join('')}</tr></thead>`;
+  const head=`<thead><tr><th class="cat"><span class="n">Rovat</span></th>${S.players.map((q,i)=>`<th class="${i===S.cur?'cur':''} ${isOnline()&&q.id!==me&&!NET.online.has(q.id)?'off':''}"><span class="e">${esc(q.emoji)}</span><span class="n">${isOnline()&&q.id===me?'Te':esc(q.name)}</span><span class="tt">${totals(q).total}</span></th>`).join('')}</tr></thead>`;
   const cell=(q,i,id)=>{const v=q.scores[id],cur=i===S.cur;
     if(v!==null)return `<td class="${cur?'colcur':''}" data-c="${i}-${id}">${v}</td>`;
     if(cur&&S.rolled&&o.out[id]){const x=o.out[id];if(!x.ok)return `<td class="colcur"><span class="cell zero">–</span></td>`;
-      if(!my)return `<td class="colcur"><span class="cell pot ${x.v===0?'zero':''}">${x.v}</span></td>`;
+      if(!my)return `<td class="colcur"><span class="cell pot ${x.v===0?'zero':''} ${remoteSel===id?'rsel':''}">${x.v}</span></td>`;
       return `<td class="colcur"><button class="cell pot ${sel===id?'sel':''} ${x.v===0?'zero':''}" data-cat="${id}" aria-label="${CATS.find(c=>c.id===id).name}: ${x.v} pont">${x.v}</button></td>`}
     return `<td class="${cur?'colcur':''}"></td>`};
   const tot=S.players.map(totals),row=(cls,label,f)=>`<tr class="${cls}"><td class="cat">${label}</td>${S.players.map((q,i)=>`<td class="${i===S.cur&&cls!=='total'?'colcur':''}">${f(q,i)}</td>`).join('')}</tr>`;
-  const body=UP.map(c=>`<tr><td class="cat">${c.name}</td>${S.players.map((q,i)=>cell(q,i,c.id)).join('')}</tr>`).join('')
+  const body=UP.map(c=>`<tr><td class="cat" data-rule="${c.id}">${c.name}</td>${S.players.map((q,i)=>cell(q,i,c.id)).join('')}</tr>`).join('')
    +row('sum','Summe oben',(q,i)=>tot[i].up)
    +row('sum','Bonus <span class="need">(63+)</span>',(q,i)=>tot[i].bonus?35:`<span class="need">${UP.every(c=>q.scores[c.id]!==null)?'0':UP.some(c=>q.scores[c.id]!==null)?'még '+(63-tot[i].up):''}</span>`)
    +`<tr class="gap"><td colspan="${S.players.length+1}"></td></tr>`
-   +LOW.map(c=>`<tr><td class="cat">${c.name}</td>${S.players.map((q,i)=>cell(q,i,c.id)).join('')}</tr>`).join('')
+   +LOW.map(c=>`<tr><td class="cat" data-rule="${c.id}">${c.name}</td>${S.players.map((q,i)=>cell(q,i,c.id)).join('')}</tr>`).join('')
    +row('sum','Yacht-Bonus',(q,i)=>q.yb||'')
    +row('total','Gesamt',(q,i)=>tot[i].total);
   $('#sheet').innerHTML=`<table>${head}<tbody>${body}</tbody></table>`;
@@ -1024,21 +1267,24 @@ function renderSheet(){
 }
 function renderBar(o){
   const g=$('#gbar'),p=P(),mini=`<div class="mini" aria-label="Kockák: ${S.dice.join(', ')}">${S.dice.map((v,i)=>`<span class="md ${S.held[i]&&S.rolled&&S.left>0?'h':''}">${pipHTML(v)}</span>`).join('')}</div>`;
-  if(!mine()){g.innerHTML=(S.rolled?mini:'')+`<div class="confirm"><b>${esc(p.emoji)} ${esc(p.name)} köre</b><span>${!S.rolled?'még nem dobott':S.left>0?`még ${S.left} dobása van`:'rovatot választ'}</span></div><button class="btn ghost" id="gGo" style="flex:0 0 auto">Nézem</button>`;
-    $('#gGo').onclick=()=>openDice();return}
+  if(!mine()){const rs=remoteSel&&CATS.find(c=>c.id===remoteSel);
+    g.innerHTML=`<div class="confirm"><b>${esc(p.emoji)} ${esc(p.name)} köre</b><span>${rs?`épp ezt nézi: ${rs.name}`:!S.rolled?'még nem dobott':S.left>0?`még ${S.left} dobása van`:'rovatot választ'}${S.at?' · '+ago(S.at):''}</span></div>`
+      +(isOnline()?`<button class="btn ghost" id="gNudge" style="flex:0 0 auto;padding:0 14px" aria-label="${esc(p.name)} megbökése">👉</button>`:'')+`<button class="btn ghost" id="gGo" style="flex:0 0 auto">Nézem</button>`;
+    $('#gGo').onclick=()=>openDice();if($('#gNudge'))$('#gNudge').onclick=nudge;return}
   if(sel&&S.rolled){const c=CATS.find(x=>x.id===sel),x=o.out[sel];
     g.innerHTML=`<div class="confirm"><b>${c.name} · ${x.v} pont</b><span>${o.joker&&o.bonus?'+100 Yacht-bónusz · ':''}${c.hint||'a kiválasztott szám összege'}</span></div><button class="btn ghost" id="gNo" style="flex:0 0 auto">Mégse</button><button class="btn" id="gYes" style="flex:0 0 auto">Beírom</button>`;
-    $('#gNo').onclick=()=>{sel=null;renderSheet()};$('#gYes').onclick=()=>commit(sel);return}
+    $('#gNo').onclick=()=>{sel=null;renderSheet();sendSel()};$('#gYes').onclick=()=>commit(sel);return}
   const b=!S.rolled?'Dobás':S.left>0?`Kockák · még ${S.left} dobás`:null;
   g.innerHTML=(S.rolled?mini:'')+(b?`<button class="btn" id="gGo">${b}</button>`:`<div class="confirm"><b>Válassz rovatot</b><span>Koppints egy halvány számra</span></div>`);
   if(b)$('#gGo').onclick=async()=>{await openDice();if(!S.rolled){askMotion();roll()}};
 }
-$('#sheet').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b||busy||!mine())return;const id=b.dataset.cat;
-  if(sel===id)commit(id);else{sel=id;snd.tick();renderSheet()}});
+$('#sheet').addEventListener('click',e=>{const rr=e.target.closest('[data-rule]');if(rr){toast(ruleText(rr.dataset.rule));return}const b=e.target.closest('[data-cat]');if(!b||busy||!mine())return;const id=b.dataset.cat;
+  if(sel===id)commit(id);else{sel=id;snd.tick();hap.pulse();renderSheet();sendSel()}});
+function sendSel(){if(isOnline()&&NET.sub)try{NET.sub.send({s:sel||null})}catch(e){}}
 async function commit(id){
   if(!S||busy||!mine())return;const p=P(),o=options(p,S.dice),x=o.out[id];if(!x||!x.ok)return;
   p.scores[id]=x.v;if(o.joker&&o.bonus)p.yb+=o.bonus;if(isYacht(S.dice))p.yachts=(p.yachts||0)+1;
-  const ci=S.cur;S.lastCommit={seq:(S.lastCommit?.seq||0)+1,pi:ci,cat:id};sel=null;
+  hap.pattern(2,120);const ci=S.cur;S.lastCommit={seq:(S.lastCommit?.seq||0)+1,pi:ci,cat:id};sel=null;
   S.cur=(S.cur+1)%S.players.length;if(S.cur===S.first)S.round++;S.held=[0,0,0,0,0];S.left=3;S.rolled=false;
   if(S.round>13){S.done=true;const tot=S.players.map(q=>totals(q).total),best=Math.max(...tot);S.final=S.players.map((q,i)=>({id:q.id||null,score:tot[i],won:tot[i]===best,yachts:q.yachts||0}))}
   push();await presentCommit(ci,id);
@@ -1048,25 +1294,29 @@ async function presentCommit(ci,id){
   const td=$(`[data-c="${ci}-${id}"]`);if(td){td.classList.add('just');td.scrollIntoView({block:'nearest',behavior:'smooth'})}
   await wait(900);busy=false;if(!S)return;
   if(S.done)return endGame();
-  renderSheet();await openDice();announceTurn();if(isOnline()&&mine())snd.fanfare();
+  renderSheet();await openDice();announceTurn();if(isOnline()&&mine()){snd.fanfare();hap.pattern(2,140)}
 }
 $('#bMenu').addEventListener('click',()=>{
-  if(isOnline())ask('Menü','A játszma el van mentve, bármikor visszajöhetsz.',[{t:'Főmenü',cb:()=>{closeDice();refreshActive().then(()=>show('home'))}},{t:'Maradok',cls:'ghost'},{t:'Játszma feladása',cls:'ghost danger',cb:()=>
+  if(isOnline())ask('Menü','A játszma el van mentve, bármikor visszajöhetsz.',[{t:'Főmenü',cb:()=>{closeDice();refreshActive().then(()=>show('home'))}},{t:'Szabályok',cls:'ghost',cb:openRules},{t:'Maradok',cls:'ghost'},{t:'Játszma feladása',cls:'ghost danger',cb:()=>
     ask('Biztosan feladod?','A játszma mindenkinek véget ér, és nem kerül be a statisztikába.',[{t:'Mégse',cls:'ghost'},{t:'Feladom',cb:abandonGame}])}]);
-  else ask('Kilépsz a menübe?','A játszma el van mentve, bármikor folytathatod.',[{t:'Maradok',cls:'ghost'},{t:'Kilépek',cb:()=>{closeDice();show('home')}}])});
+  else ask('Kilépsz a menübe?','A játszma el van mentve, bármikor folytathatod.',[{t:'Szabályok',cls:'ghost',cb:openRules},{t:'Maradok',cls:'ghost'},{t:'Kilépek',cb:()=>{closeDice();show('home')}}])});
 async function abandonGame(){const id=S.gid;unsubscribe();S=null;$('#dice').classList.remove('on');NET.active=null;
   try{await NET.api.abandon(id)}catch(e){toast(errMsg(e))}show('home')}
 
 /* ---------- end + stats ---------- */
 const rowsOf=ps=>ps.map(p=>({key:p.id||p.name.trim().toLowerCase(),name:p.name,emoji:p.emoji,score:totals(p).total,yachts:p.yachts||0}));
 function endGame(){
-  if(S.mode==='local'){store('yz.save',null);if(!S.statsDone){S.statsDone=true;store('yz.stats',applyStats(load('yz.stats',{players:{},history:[]}),rowsOf(S.players),Date.now()))}}
+  let lg=null;
+  if(S.mode==='local'){store('yz.save',null);if(!S.statsDone){S.statsDone=true;if(S.players.length>1)store('yz.stats',applyStats(load('yz.stats',{players:{},history:[]}),rowsOf(S.players),Date.now()));lg=saveLocalGame()}}
   else NET.active=null;
+  $('#endNews').innerHTML='';
   const me=NET.user?.id,res=S.players.map(p=>({p,t:totals(p).total})).sort((a,b)=>b.t-a.t),top=res[0].t,winners=res.filter(r=>r.t===top),iWon=isOnline()&&winners.some(w=>w.p.id===me);
-  $('#winBox').innerHTML=`<span class="e">${winners.map(w=>esc(w.p.emoji)).join(' ')}</span><span class="t wide">${winners.length>1?'Döntetlen!':iWon?'Nyertél!':esc(winners[0].p.name)+' nyert'}</span><span class="sc"><b id="cnt">0</b> pont</span>`;
-  $('#rank').innerHTML=res.map(r=>`<li><span class="pos">${res.findIndex(x=>x.t===r.t)+1}.</span><span class="e">${esc(r.p.emoji)}</span><span class="nm">${esc(r.p.name)}</span>${r.p.yachts?`<span class="y">${r.p.yachts}× Yacht</span>`:''}<span class="pts">${r.t}</span></li>`).join('');
+  $('#winBox').innerHTML=`<span class="e">${winners.map(w=>esc(w.p.emoji)).join(' ')}</span><span class="t wide">${S.players.length===1?'Kész!':winners.length>1?'Döntetlen!':iWon?'Nyertél!':esc(winners[0].p.name)+' nyert'}</span><span class="sc"><b id="cnt">0</b> pont</span>`;
+  $('#rank').innerHTML=res.map(r=>`<li><span class="pos">${res.findIndex(x=>x.t===r.t)+1}.</span><span class="e">${esc(r.p.emoji)}</span><span class="nm">${esc(r.p.name)}${(()=>{const x=totals(r.p);return `<span class="brk">felső ${x.up}${x.bonus?' +35':''} · alsó ${x.low}${x.yb?` · Yacht-bónusz ${x.yb}`:''}</span>`})()}</span>${r.p.yachts?`<span class="y">${r.p.yachts}× Yacht</span>`:''}<span class="pts">${r.t}</span></li>`).join('');
   $('#bRematch').textContent=isOnline()&&S.nextGame?'Csatlakozás a visszavágóhoz':'Visszavágó';
   closeDice();show('end');snd.fanfare();
+  if(lg)showNews(lg.all,lg.id);
+  else if(isOnline()&&NET.profile){const gid=S.gid;NET.queue.then(()=>wait(700)).then(()=>getFeed(true)).then(f=>{if(onScreen('end')&&S&&S.gid===gid)showNews(f,gid)}).catch(()=>{})}
   const el=$('#cnt'),t0=performance.now();(function up(n){const k=Math.min(1,(n-t0)/1200);el.textContent=Math.round(top*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(up)})(t0);
 }
 $('#bRematch').addEventListener('click',async e=>{
@@ -1110,6 +1360,173 @@ $('#bStart').addEventListener('click',()=>{readNames();const used=new Set();
   store('yz.roster',roster);store('yz.n',nPl);newGame(ps)});
 
 
+/* ---------- leaderboard UI ---------- */
+const dHu=t=>t?new Date(t).toLocaleDateString('hu-HU',{year:new Date(t).getFullYear()!==new Date().getFullYear()?'numeric':undefined,month:'short',day:'numeric'}):'';
+const pct=v=>Math.round(v*100)+'%';
+const LB={src:null,srcs:[],games:[],view:'board',board:load('yz.lb.board','wins'),period:load('yz.lb.period','all'),size:load('yz.lb.size','all'),who:load('yz.lb.who','all'),loading:false,err:'',from:'home',feed:null,feedAt:0};
+const BOARDS=[
+  {id:'wins',t:'Győzelmek',d:'Ki nyert a legtöbbször. Döntetlennél mindenki nyertesnek számít, aki az élen végzett. A gyakorlás nem számít bele.',v:s=>s.wins,f:v=>v,sub:s=>`${s.mgames} játszmából`},
+  {id:'rate',t:'Győzelmi arány',min:3,mg:true,d:'A megnyert játszmák aránya, legalább 3 közös játszmától.',v:s=>s.rate,f:pct,sub:s=>`${s.wins} / ${s.mgames}`},
+  {id:'avg',t:'Átlagpont',min:3,d:'Átlagos végeredmény játszmánként, legalább 3 játszmától.',v:s=>s.avg,f:v=>v.toFixed(1),sub:s=>`${s.games} játszma`},
+  {id:'best',t:'Rekordpont',d:'A legmagasabb pontszám egy játszmában.',v:s=>s.best,f:v=>v,sub:s=>dHu(s.bestT)},
+  {id:'pts',t:'Összes pont',d:'Az összes valaha szerzett pont.',v:s=>s.pts,f:v=>v.toLocaleString('hu-HU'),sub:s=>`${s.games} játszma`},
+  {id:'games',t:'Legtöbbet játszott',d:'Ki ült le a legtöbbször játszani.',v:s=>s.games,f:v=>v,sub:s=>`utoljára ${dHu(s.lastT)}`},
+  {id:'yachts',t:'Yachtok',d:'Összes dobott Yacht (5 egyforma).',v:s=>s.yachts,f:v=>v,sub:s=>`max. ${s.maxY} egy játszmában`},
+  {id:'bonus',t:'Felső bónusz',min:3,d:'Hányszor jött össze a 63 pontos felső bónusz, legalább 3 játszmától.',v:s=>s.bonusRate,f:pct,sub:s=>`${s.bonusN}× a ${s.games}-ből`},
+  {id:'streak',t:'Leghosszabb sorozat',d:'A legtöbb egymás utáni győzelem.',v:s=>s.bestStreak,f:v=>v,sub:s=>s.streak>1?`most is ${s.streak} győzelem sorozatban`:s.streak===1?'az utolsót megnyerte':'az utolsót elvesztette'},
+  {id:'zeros',t:'Legkevesebb kihúzás',min:3,asc:true,d:'Átlagosan hány rovatot kellett kihúzni (0 pont) játszmánként. Itt a kevesebb a jobb.',v:s=>s.zeroAvg,f:v=>v.toFixed(1),sub:s=>`${s.zeros} nulla összesen`},
+  {id:'cats',t:'Rovatkirályok',d:'Ki a legjobb az egyes rovatokban (átlag, legalább 3 beírástól).'}
+];
+const localGames=()=>load('yz.games',[]);
+async function getFeed(force){if(!NET.profile)return [];if(!force&&LB.feed&&Date.now()-LB.feedAt<60000)return LB.feed;const f=await NET.api.feed();LB.feed=f||[];LB.feedAt=Date.now();return LB.feed}
+async function openLb(from){LB.from=from||'home';LB.srcs=[];if(NET.profile)LB.srcs.push('online');if(localGames().length||!NET.profile)LB.srcs.push('local');
+  if(!LB.srcs.includes(LB.src))LB.src=LB.srcs[0];show('lb');$('#lbBody').scrollTop=0;await loadLb(true)}
+async function loadLb(force){if(LB.src==='online'){LB.loading=true;LB.err='';renderLb();try{LB.games=await getFeed(force)}catch(e){LB.err=errMsg(e);LB.games=[]}LB.loading=false}else LB.games=localGames();renderLb()}
+const lbMe=()=>LB.src==='online'?NET.user?.id:null;
+function lbData(){const gs=lbFilter(LB.games,{period:LB.period,size:LB.size,who:LB.who},lbMe());return {gs,ps:lbPlayers(gs)}}
+const legacyNote=()=>LB.src==='local'&&Object.keys(load('yz.stats',{}).players||{}).length?`<button class="textlink" data-legacy="1" style="width:100%">Korábbi egy telefonos összesítő</button>`:'';
+function renderLb(){
+  const b=$('#lbBody'),me=lbMe();let h='';
+  if(LB.srcs.length>1)h+=`<div class="seg two">${[['online','Online'],['local','Egy telefonon']].map(([k,t])=>`<button data-src="${k}" aria-pressed="${LB.src===k}">${t}</button>`).join('')}</div>`;
+  h+=`<div class="views">${[['board','Ranglista'],['rec','Rekordok'],['h2h','Párharcok'],['hist','Előzmények']].map(([k,t])=>`<button data-view="${k}" aria-pressed="${LB.view===k}">${t}</button>`).join('')}</div>`;
+  const sel=(id,val,opts,label)=>`<label class="pill"><select id="${id}" aria-label="${label}">${opts.map(([v,t])=>`<option value="${v}"${v===val?' selected':''}>${t}</option>`).join('')}</select></label>`;
+  h+=`<div class="filters">${sel('fPeriod',LB.period,[['all','Mindig'],['year','Idén'],['d30','Utolsó 30 nap'],['d7','Utolsó 7 nap']],'Időszak')}${sel('fSize',LB.size,[['all','Bármennyi fő'],['2','2 fős játszmák'],['34','3–4 fős játszmák'],['1','Egyedül (gyakorlás)']],'Létszám')}${LB.src==='online'?sel('fWho',LB.who,[['all','Mindenki'],['mine','Csak az én játszmáim']],'Kik'):''}</div>`;
+  if(LB.loading){b.innerHTML=h+'<div class="empty">Betöltés…</div>';return}
+  if(LB.err){b.innerHTML=h+`<div class="empty">${esc(LB.err)}</div>`;return}
+  const {gs,ps}=lbData();
+  if(!gs.length){b.innerHTML=h+`<div class="empty">${LB.games.length?'Ebben a szűrésben még nincs játszma.':LB.src==='online'?'Még nincs befejezett online játszma.<br>Az első után itt lesz a ranglista.':'Még nincs egy telefonon lejátszott játszma.<br>A következő után itt lesz a ranglista.'}</div>`+legacyNote();return}
+  h+=LB.view==='rec'?lbRecHTML(gs):LB.view==='h2h'?lbH2HHTML(gs,ps,me):LB.view==='hist'?lbHistHTML(gs):lbBoardHTML(ps,me);
+  b.innerHTML=h+`<p class="lbnote">${gs.length} játszma · ${ps.length} játékos</p>`+legacyNote();
+  const on=b.querySelector('.boards [aria-pressed=true]');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+}
+const rkRow=(s,pos,val,sub,me,dim)=>`<li class="${pos===1&&!dim?'p1':''}${s.id===me?' me':''}${dim?' dim':''}" data-pl="${esc(s.id)}"><span class="pos">${pos}</span><span class="e">${esc(s.emoji)}</span><span class="rw"><b>${esc(s.name)}${s.id===me?' (te)':''}</b><span>${esc(sub)}</span></span><span class="val">${val}</span></li>`;
+function lbBoardHTML(ps,me){
+  const B=BOARDS.find(x=>x.id===LB.board)||BOARDS[0];
+  let h=`<div class="boards">${BOARDS.map(x=>`<button data-board="${x.id}" aria-pressed="${x.id===B.id}">${x.t}</button>`).join('')}</div><p class="bdesc">${B.d}</p>`;
+  if(B.id==='cats')return h+lbCatsHTML(ps,me);
+  const min=B.min||1,cnt=s=>B.mg?s.mgames:s.games,ok=ps.filter(s=>cnt(s)>=min),low=ps.filter(s=>cnt(s)<min);
+  ok.sort((a,b)=>(B.asc?B.v(a)-B.v(b):B.v(b)-B.v(a))||b.games-a.games);
+  let pos=0,prev=null;const rows=ok.map((s,i)=>{const v=B.v(s);if(prev===null||v!==prev)pos=i+1;prev=v;return {s,pos,v}});
+  let list=rows;
+  if(rows.length>=3){const t=rows.slice(0,3);list=rows.slice(3);
+    h+=`<div class="podium">${[[t[1],'n2'],[t[0],'n1'],[t[2],'n3']].map(([r,c])=>`<div class="pod ${c}" data-pl="${esc(r.s.id)}"><span class="e">${esc(r.s.emoji)}</span><b>${esc(r.s.name)}${r.s.id===me?' (te)':''}</b><span class="v">${B.f(r.v)}</span><span class="pl">${r.pos}. hely</span></div>`).join('')}</div>`}
+  h+=`<ol class="rk">${list.map(r=>rkRow(r.s,r.pos,B.f(r.v),B.sub(r.s),me)).join('')}`;
+  if(low.length)h+=`<li class="sep">Még kevés játszma (legalább ${min} kell)</li>`+low.map(s=>rkRow(s,'–',B.f(B.v(s)),`${s.games} játszma`,me,true)).join('');
+  return h+'</ol>';
+}
+function lbCatsHTML(ps,me){
+  return `<ol class="rk">${CATS.map(c=>{const cand=ps.filter(s=>(s.cat[c.id]?.n||0)>=3).map(s=>({s,a:s.cat[c.id].sum/s.cat[c.id].n})).sort((x,y)=>y.a-x.a),w=cand[0];
+    return w?`<li data-pl="${esc(w.s.id)}" class="${w.s.id===me?'me':''}"><span class="e">${esc(w.s.emoji)}</span><span class="rw"><b>${c.name}</b><span>${esc(w.s.name)}${cand[1]?` · utána ${esc(cand[1].s.name)} ${cand[1].a.toFixed(1)}`:''}</span></span><span class="val">${w.a.toFixed(1)}</span></li>`
+      :`<li class="dim"><span class="e">·</span><span class="rw"><b>${c.name}</b><span>még kevés adat</span></span><span class="val">–</span></li>`}).join('')}</ol>`;
+}
+function lbRecHTML(gs){
+  const R=lbRecords(gs),st=[...lbPlayers(gs)].sort((a,b)=>b.bestStreak-a.bestStreak)[0];
+  if(st&&st.bestStreak>1)R.splice(1,0,{title:'Leghosszabb győzelmi sorozat',unit:'győzelem',v:st.bestStreak,who:{id:st.id,n:st.name,e:st.emoji},t:null});
+  return `<div class="rec">${R.map(r=>`<div class="rc" data-pl="${esc(r.who.id)}"><div class="v">${r.v}<small>${r.unit}</small></div><div class="d"><b>${r.title}</b><span>${esc(r.who.e)} ${esc(r.who.n)}${r.t?' · '+dHu(r.t):''}${r.n?` · ${r.n} fős játszma`:''}</span></div></div>`).join('')}</div>`;
+}
+function h2hPairs(gs,me,only){
+  const H=lbH2H(gs),seen=new Set(),out=[];
+  for(const k in H){const r={...H[k]};const key=[r.a,r.b].sort().join('|');if(seen.has(key))continue;seen.add(key);
+    const pivot=only||me;if(r.b===pivot)Object.assign(r,{a:r.b,b:r.a,w:r.l,l:r.w,diff:-r.diff});if(only&&r.a!==only)continue;out.push(r)}
+  return out.sort((x,y)=>((y.a===me)-(x.a===me))||(y.w+y.l+y.d)-(x.w+x.l+x.d));
+}
+function lbH2HHTML(gs,ps,me){
+  const P=Object.fromEntries(ps.map(s=>[s.id,s])),pairs=h2hPairs(gs,me);
+  if(!pairs.length)return '<div class="empty">Ehhez legalább két játékos közös játszmája kell.</div>';
+  return `<ul class="h2h">${pairs.map(r=>{const a=P[r.a],b=P[r.b],n=r.w+r.l+r.d;
+    return `<li><div class="row"><span class="nm">${esc(a.emoji)} ${esc(a.name)}</span><span class="sc">${r.w} – ${r.l}</span><span class="nm r">${esc(b.name)} ${esc(b.emoji)}</span></div>
+    <div class="hb"><i class="a" style="width:${r.w/n*100}%"></i><i class="dd" style="width:${r.d/n*100}%"></i></div>
+    <div class="meta">${n} közös játszma${r.d?` · ${r.d} döntetlen`:''} · átlagos különbség ${r.diff>=0?'+':'−'}${Math.abs(r.diff/n).toFixed(1)}</div></li>`}).join('')}</ul>`;
+}
+function lbHistHTML(gs){
+  return `<ul class="hist">${[...gs].reverse().slice(0,150).map(g=>{const m=Math.max(...g.ps.map(x=>x.s));
+    return `<li data-game="${esc(g.id)}" style="cursor:pointer"><time>${dHu(g.t)}</time><span class="r">${[...g.ps].sort((a,b)=>b.s-a.s).map(x=>`${esc(x.e)} ${x.s===m?`<b>${esc(x.n)} ${x.s}</b>`:`${esc(x.n)} ${x.s}`}${x.y?` <small>${x.y}×Y</small>`:''}`).join(' · ')}</span></li>`}).join('')}</ul>`;
+}
+$('#lbBody').addEventListener('click',e=>{const t=e.target;let x;
+  if(x=t.closest('[data-src]')){LB.src=x.dataset.src;loadLb(true);return}
+  if(x=t.closest('[data-view]')){LB.view=x.dataset.view;renderLb();return}
+  if(x=t.closest('[data-board]')){LB.board=x.dataset.board;store('yz.lb.board',LB.board);renderLb();return}
+  if(x=t.closest('[data-legacy]')){show('stats');return}
+  if(x=t.closest('[data-game]')){openGame(x.dataset.game);return}
+  if(x=t.closest('[data-pl]'))openPlayer(x.dataset.pl)});
+$('#lbBody').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
+  if(id==='fPeriod'){LB.period=v;store('yz.lb.period',v)}if(id==='fSize'){LB.size=v;store('yz.lb.size',v)}if(id==='fWho'){LB.who=v;store('yz.lb.who',v)}renderLb()});
+$('#lbBack').addEventListener('click',()=>show(LB.from==='end'&&S&&S.done?'end':'home'));
+$('#lbShare').addEventListener('click',async()=>{
+  const {ps}=lbData(),B=BOARDS.find(x=>x.id===LB.board)||BOARDS[0];if(!ps.length||B.id==='cats')return toast('Válassz egy ranglistát, amin vannak játékosok.');
+  const ok=ps.filter(s=>s.games>=(B.min||1)).sort((a,b)=>(B.asc?B.v(a)-B.v(b):B.v(b)-B.v(a))||b.games-a.games).slice(0,5);
+  const per={all:'',year:' (idén)',d30:' (utolsó 30 nap)',d7:' (utolsó 7 nap)'}[LB.period]||'';
+  const text=`Yatzii ranglista – ${B.t}${per}\n`+ok.map((s,i)=>`${i+1}. ${s.emoji} ${s.name}: ${B.f(B.v(s))}`).join('\n');
+  const url=location.protocol.startsWith('http')?location.origin+location.pathname:'';
+  try{if(navigator.share)await navigator.share({title:'Yatzii ranglista',text,url:url||undefined});else{await navigator.clipboard.writeText(text+(url?'\n'+url:''));toast('Ranglista kimásolva')}}catch(e){}});
+
+/* ---------- player profile ---------- */
+let PL=null;
+function openPlayer(id){PL=id;renderPlayer();show('player');$('#plBody').scrollTop=0}
+function trendSVG(h){
+  const pts=h.slice(-40);if(pts.length<2)return '<p class="small">Legalább két játszma kell a görbéhez.</p>';
+  const W=320,H=120,P=8,vs=pts.map(p=>p.s),lo=Math.min(...vs),hi=Math.max(...vs),r=Math.max(10,hi-lo),avg=vs.reduce((a,b)=>a+b,0)/vs.length;
+  const X=i=>P+i*(W-2*P)/(pts.length-1),Y=v=>H-P-(v-lo+r*.08)/(r*1.16)*(H-2*P);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pontszámok alakulása, utolsó ${pts.length} játszma">
+    <line x1="${P}" x2="${W-P}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="rgba(242,241,236,.35)" stroke-dasharray="4 4"/>
+    <polyline fill="none" stroke="#f2f1ec" stroke-width="2" stroke-linejoin="round" points="${pts.map((p,i)=>`${X(i).toFixed(1)},${Y(p.s).toFixed(1)}`).join(' ')}"/>
+    ${pts.map((p,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.s).toFixed(1)}" r="3.4" fill="${p.w?'#f2f1ec':'#101010'}" stroke="#f2f1ec" stroke-width="1.6"/>`).join('')}</svg>
+    <div class="lg"><span>${dHu(pts[0].t)}</span><span>${dHu(pts[pts.length-1].t)}</span></div><div class="lg" style="justify-content:center">● győzelem · ○ vereség · szaggatott vonal: átlag (${avg.toFixed(0)})</div>`;
+}
+function renderPlayer(){
+  const {gs,ps}=lbData(),s=ps.find(x=>x.id===PL);
+  if(!s){$('#plBody').innerHTML='<div class="empty">Ebben a szűrésben nincs adata.</div>';return}
+  $('#plTitle').textContent=`${s.emoji} ${s.name}`;
+  const kp=[[s.games,'játszma'],[s.wins,'győzelem'],[pct(s.rate),'győzelmi arány'],[s.avg.toFixed(1),'átlagpont'],[s.best,'rekord'],[s.worst,'legkisebb'],[s.yachts,'Yacht'],[pct(s.bonusRate),'felső bónusz'],[s.bestStreak,'leghosszabb sorozat']];
+  const buckets=[[0,150,'150 alatt'],[150,200,'150–199'],[200,250,'200–249'],[250,300,'250–299'],[300,1e4,'300+']].map(([a,b,l])=>({l,n:s.hist.filter(x=>x.s>=a&&x.s<b).length})),bm=Math.max(1,...buckets.map(x=>x.n));
+  const cats=CATS.map(c=>{const k=s.cat[c.id];const a=k&&k.n?k.sum/k.n:null;return `<tr><td>${c.name}</td><td><div class="b"><i style="width:${a===null?0:Math.min(100,a/CAT_MAX[c.id]*100)}%"></i></div></td><td>${a===null?'–':a.toFixed(1)}</td></tr>`}).join('');
+  const got=badgesOf(s),P=Object.fromEntries(ps.map(x=>[x.id,x])),pairs=h2hPairs(gs,lbMe(),s.id);
+  $('#plBody').innerHTML=`<div class="kpis">${kp.map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+    <div class="chart"><h4>Pontszámok alakulása</h4>${trendSVG(s.hist)}</div>
+    <div class="chart hist"><h4>Pontszám-eloszlás</h4>${buckets.map(b=>`<div class="hr"><span>${b.l}</span><span class="b"><i style="width:${b.n/bm*100}%"></i></span><span>${b.n}</span></div>`).join('')}</div>
+    <div class="chart"><h4>Átlag rovatonként (a sáv a maximumhoz képest)</h4><table class="ctab"><tbody>${cats}</tbody></table></div>
+    <h4 class="sect">Kitűzők · ${got.length}/${BADGES.length}</h4>
+    <div class="bdg">${BADGES.map(b=>`<div class="bd ${got.includes(b.id)?'on':''}"><b>${b.name}</b><span>${b.desc}</span></div>`).join('')}</div>
+    ${pairs.length?`<h4 class="sect">Egymás ellen</h4><ul class="h2h">${pairs.map(r=>{const b=P[r.b],n=r.w+r.l+r.d;return `<li><div class="row"><span class="nm">${esc(b.emoji)} ${esc(b.name)} ellen</span><span class="sc">${r.w} – ${r.l}</span></div><div class="hb"><i class="a" style="width:${r.w/n*100}%"></i><i class="dd" style="width:${r.d/n*100}%"></i></div><div class="meta">${n} közös játszma${r.d?` · ${r.d} döntetlen`:''}</div></li>`}).join('')}</ul>`:''}`;
+}
+$('#plBack').addEventListener('click',()=>show('lb'));
+function openGame(id){
+  const g=LB.games.find(x=>x.id===id);if(!g)return;const top=Math.max(...g.ps.map(p=>p.s));
+  $('#plTitle').textContent=`${dHu(g.t)} · ${g.n===1?'gyakorlás':g.n+' fős játszma'}`;
+  const v=(p,k)=>{const x=p.sc?p.sc[k]:null;return `<td class="${x===0?'z':''}">${x==null?'–':x}</td>`};
+  const up=p=>upperOf(p.sc);
+  $('#plBody').innerHTML=`<div class="gscroll"><table class="gtab"><thead><tr><th></th>${g.ps.map(p=>`<th class="${p.s===top&&g.n>1?'win':''}" data-pl="${esc(p.id)}"><span class="e">${esc(p.e)}</span>${esc(p.n)}</th>`).join('')}</tr></thead><tbody>
+    ${UP.map(c=>`<tr><td>${c.name}</td>${g.ps.map(p=>v(p,c.id)).join('')}</tr>`).join('')}
+    <tr class="s"><td>Summe oben</td>${g.ps.map(p=>`<td>${up(p)}</td>`).join('')}</tr>
+    <tr class="s"><td>Bonus</td>${g.ps.map(p=>`<td>${up(p)>=63?35:0}</td>`).join('')}</tr>
+    ${LOW.map(c=>`<tr><td>${c.name}</td>${g.ps.map(p=>v(p,c.id)).join('')}</tr>`).join('')}
+    <tr class="s"><td>Yacht-Bonus</td>${g.ps.map(p=>`<td>${p.yb||0}</td>`).join('')}</tr>
+    <tr class="t"><td>Gesamt</td>${g.ps.map(p=>`<td>${p.s}</td>`).join('')}</tr></tbody></table></div>
+    <p class="lbnote">Egy játékos nevére koppintva megnyílik az adatlapja.</p>`;
+  PL=null;show('player');$('#plBody').scrollTop=0;
+}
+$('#plBody').addEventListener('click',e=>{const x=e.target.closest('.gtab [data-pl]');if(x)openPlayer(x.dataset.pl)});
+
+/* ---------- rules ---------- */
+let ruFrom='home';
+function openRules(){ruFrom=$$('.screen').find(s=>s.classList.contains('on'))?.id||'home';show('rules');$('#rules .body').scrollTop=0}
+$('#ruBack').addEventListener('click',()=>show(ruFrom==='rules'?'home':ruFrom));
+const ruleText=id=>{const c=CATS.find(x=>x.id===id);return c.up?`${c.name}: a ${c.up}-es kockák összege.`:`${c.name}: ${c.hint}.`};
+
+/* ---------- end-of-game news: new personal bests and badges ---------- */
+function showNews(games,gid){
+  const box=$('#endNews');if(!box)return;const N=gameNews(games,gid);
+  box.innerHTML=N.flatMap(n=>[n.record?`<div class="nw">${esc(n.emoji)} <b>${esc(n.name)}</b>: új egyéni rekord, ${n.score} pont (eddig ${n.prev})</div>`:'',
+    n.badges.length?`<div class="nw">${esc(n.emoji)} <b>${esc(n.name)}</b> új kitűzőt kapott: ${n.badges.map(id=>BADGES.find(b=>b.id===id).name).join(', ')}</div>`:'']).join('');
+  if(N.length)setTimeout(()=>snd.fanfare(),300);
+}
+function saveLocalGame(){
+  const tot=S.players.map(p=>totals(p).total),top=Math.max(...tot),id='loc-'+(S.id||Date.now());
+  const g={id,t:Date.now(),n:S.players.length,ps:S.players.map((p,i)=>({id:'loc:'+p.name.trim().toLowerCase(),n:p.name,e:p.emoji,s:tot[i],w:tot[i]===top,y:p.yachts||0,yb:p.yb||0,sc:p.scores}))};
+  const all=localGames().filter(x=>x.id!==id);all.push(g);store('yz.games',all.slice(-500));return {all,id};
+}
+
+$('#bEndStats').addEventListener('click',()=>openLb('end'));
 /* ---------- reactions, modal, sound toggle, shake ---------- */
 $('#rx').innerHTML=RX.map(e=>`<button data-rx="${e}" aria-label="${e}">${e}</button>`).join('');
 $$('.rxBtn').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const r=$('#rx');r.classList.toggle('on');const bb=b.getBoundingClientRect();r.style.top=(bb.bottom+8)+'px'}));
@@ -1120,7 +1537,7 @@ $('#rx').addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerdown',e=>{if(!e.target.closest('#rx,.rxBtn'))$('#rx').classList.remove('on')});
 function fly(em,remote){
   if(!remote&&isOnline()&&NET.sub){const now=performance.now();if(now-NET.rxAt>1000){NET.rxAt=now;NET.rxN=0}if(++NET.rxN<=8)try{NET.sub.send({e:em})}catch(e){}}
-  if(document.querySelectorAll('.fly').length>80)return;snd.pop();const f=document.createElement('div');f.className='fly';f.textContent=em;
+  if(!remote)hap.pulse();if(document.querySelectorAll('.fly').length>80)return;snd.pop();const f=document.createElement('div');f.className='fly';f.textContent=em;
   const sz=30+Math.random()*30,dx=(Math.random()-.5)*160,up=45+Math.random()*30,rot=(Math.random()-.5)*60;f.style.fontSize=sz+'px';f.style.left=(12+Math.random()*76)+'%';document.body.appendChild(f);
   f.animate([{transform:'translate(0,40px) scale(.3)',opacity:0},{transform:`translate(${dx*.25}px,-8vh) scale(1.15)`,opacity:1,offset:.15},{transform:`translate(${dx*.6}px,-${up*.6}vh) scale(1) rotate(${rot/2}deg)`,opacity:1,offset:.6},{transform:`translate(${dx}px,-${up}vh) scale(.85) rotate(${rot}deg)`,opacity:0}],{duration:1700+Math.random()*700,easing:'cubic-bezier(.25,.7,.35,1)',fill:'both'}).onfinish=()=>f.remove()}
 function ask(t,p,btns){$('#mT').textContent=t;$('#mP').textContent=p||'';$('#mP').hidden=!p;const r=$('#mBtns');r.innerHTML='';
@@ -1129,6 +1546,8 @@ function ask(t,p,btns){$('#mT').textContent=t;$('#mP').textContent=p||'';$('#mP'
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').classList.remove('on')});
 const sndIcon=()=>$$('.sndBtn').forEach(b=>{b.textContent=snd.on?'🔊':'🔈';b.setAttribute('aria-pressed',snd.on)});sndIcon();
 $$('.sndBtn').forEach(b=>b.addEventListener('click',()=>{snd.on=!snd.on;store('yz.snd',snd.on);sndIcon()}));
+const hapIcon=()=>$$('.hapBtn').forEach(b=>{b.style.opacity=hap.on?1:.35;b.setAttribute('aria-pressed',hap.on)});hapIcon();
+$$('.hapBtn').forEach(b=>b.addEventListener('click',()=>{hap.on=!hap.on;store('yz.hap',hap.on);hapIcon();hap.pulse()}));
 let motionOK=false,motionAsked=false,lastShake=0,lastA=null;
 function askMotion(){if(motionAsked)return;motionAsked=true;const DM=window.DeviceMotionEvent;
   if(DM&&typeof DM.requestPermission==='function')DM.requestPermission().then(r=>{if(r==='granted')listenMotion()}).catch(()=>{});else if(DM)listenMotion()}
